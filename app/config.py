@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     whisper_model_size: str = "base"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
+    whisper_cpu_threads: int = 2
+    whisper_beam_size: int = 1
     groq_api_key: str = ""
     host: str = "0.0.0.0"
     port: int = 8000

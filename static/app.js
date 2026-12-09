@@ -21,6 +21,7 @@ const state = {
   pinnedOnly: false,
   searchDebounce: null,
   currentEngine: "faster-whisper",
+  closeAfterFlushTimer: null,
 };
 
 const els = {
@@ -315,7 +316,7 @@ async function startRecording() {
       if (msg.type === "status") {
         setSessionState(msg.message || "Loading model...", "warn");
       } else if (msg.type === "ready") {
-        setSessionState("Listening (Live)", "ok");
+        setSessionState(state.isRecording ? "Listening (Live)" : "Idle", state.isRecording ? "ok" : "");
         fetchStatus();
       } else if (msg.type === "partial") {
         els.partialBox.textContent = `${msg.text} ...`;
@@ -335,6 +336,15 @@ async function startRecording() {
         });
         renderLiveSegments();
         syncTranscriptTextarea();
+      } else if (msg.type === "flushed") {
+        setSessionState("Idle");
+        if (state.closeAfterFlushTimer) {
+          clearTimeout(state.closeAfterFlushTimer);
+          state.closeAfterFlushTimer = null;
+        }
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
       } else if (msg.type === "error") {
         showToast(msg.message || "Transcription error", true);
       }
@@ -360,6 +370,9 @@ async function startRecording() {
 async function setupAudioPipeline(stream, ws) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   const audioCtx = new AudioCtx();
+  if (audioCtx.state === "suspended") {
+    await audioCtx.resume();
+  }
   state.audioCtx = audioCtx;
   const source = audioCtx.createMediaStreamSource(stream);
   els.micMetaLabel.textContent = `Mic active (${audioCtx.sampleRate}Hz -> 16kHz PCM)`;
@@ -440,8 +453,12 @@ async function stopRecording(flushRemote = true) {
   state.ws = null;
   if (ws && ws.readyState === WebSocket.OPEN) {
     if (flushRemote) {
+      setSessionState("Finalizing...", "warn");
       ws.send(JSON.stringify({ type: "flush" }));
-      setTimeout(() => ws.close(), 900);
+      state.closeAfterFlushTimer = setTimeout(() => {
+        setSessionState("Idle");
+        if (ws.readyState === WebSocket.OPEN) ws.close();
+      }, 15000);
     } else {
       ws.close();
     }

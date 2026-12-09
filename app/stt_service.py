@@ -80,6 +80,8 @@ class WhisperEngineManager:
                     settings.whisper_model_size,
                     device=settings.whisper_device,
                     compute_type=settings.whisper_compute_type,
+                    cpu_threads=settings.whisper_cpu_threads,
+                    num_workers=1,
                 )
                 self._loaded_model_size = settings.whisper_model_size
                 return self._model
@@ -240,10 +242,12 @@ def transcribe_file_sync(
         pcm_float32,
         language=language,
         task="transcribe",
-        beam_size=4,
+        beam_size=get_settings().whisper_beam_size,
+        best_of=1,
         temperature=0.0,
+        condition_on_previous_text=False,
         initial_prompt=initial_prompt,
-        vad_filter=True,
+        vad_filter=False,
     )
 
     texts: list[str] = []
@@ -331,10 +335,10 @@ async def transcribe_with_groq_fallback(
 class StreamingTranscriptionSession:
     """Manages audio buffering, energy VAD, partial updates, and segment finalization."""
 
-    SPEECH_RMS_THRESHOLD = 0.010
-    PARTIAL_INTERVAL_SEC = 0.85
+    SPEECH_RMS_THRESHOLD = 0.004
+    PARTIAL_INTERVAL_SEC = 1.15
     SILENCE_FINALIZE_SEC = 1.15
-    MAX_UTTERANCE_SEC = 16.0
+    MAX_UTTERANCE_SEC = 14.0
     MIN_TRANSCRIBE_SEC = 0.45
 
     def __init__(self, language_mode: str = "multilingual") -> None:
@@ -429,7 +433,7 @@ class StreamingTranscriptionSession:
         self.reset_utterance()
 
         result = await asyncio.to_thread(
-            transcribe_pcm_sync, snapshot, self.language_mode, 3, True
+            transcribe_pcm_sync, snapshot, self.language_mode, get_settings().whisper_beam_size, False
         )
         if not result.text:
             return None
