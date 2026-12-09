@@ -9,8 +9,9 @@ services:
         fromDatabase:
           name: voxscribe-db
           property: connectionString
+      # 'tiny' fits safely inside Render's 512 MB free tier RAM; upgrade to 'base' or 'small' on 2GB+ plans
       - key: WHISPER_MODEL_SIZE
-        value: base
+        value: tiny
       - key: WHISPER_DEVICE
         value: cpu
       - key: WHISPER_COMPUTE_TYPE
