@@ -2,30 +2,34 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    HF_HOME=/app/.cache/huggingface \
+    HOME=/home/user \
+    HF_HOME=/home/user/.cache/huggingface \
     WHISPER_MODEL_SIZE=base \
     WHISPER_DEVICE=cpu \
     WHISPER_COMPUTE_TYPE=int8 \
     PORT=8000
 
-WORKDIR /app
-
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd -m -u 1000 user
+
+WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
-# Pre-cache open-source faster-whisper model in image for instant startup
+COPY --chown=user:user . .
+
+USER user
+
+# Pre-cache open-source faster-whisper model as non-root user for instant startup
 ARG PRELOAD_WHISPER=true
 RUN if [ "$PRELOAD_WHISPER" = "true" ]; then \
       python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8')"; \
     fi
-
-COPY . .
 
 EXPOSE 8000
 

@@ -1,3 +1,13 @@
+---
+title: VoxScribe Multilingual STT
+emoji: 🎙️
+colorFrom: indigo
+colorTo: cyan
+sdk: docker
+app_port: 8000
+pinned: false
+---
+
 # VoxScribe — Real-Time Multilingual Speech-to-Text & TTS Studio
 
 A full-stack, real-time multilingual **Speech-to-Text (STT)** web application supporting **Hindi + English code-switching (Hinglish)** and 90+ languages using a **self-deployed open-source Whisper model (`faster-whisper`)** over WebSockets, paired with a relational database (**PostgreSQL / MySQL / SQLite**) dashboard with full **CRUD** operations and **open-source neural Text-to-Speech (`edge-tts`)**.
@@ -65,12 +75,12 @@ Includes automated tests for health/status, full CRUD + search/filter/stats/expo
 
 ## Free Deployment Guides
 
-### Option 1: Render (`render.yaml` Blueprint)
+### Option 1: Hugging Face Spaces (16 GB Free RAM) + Neon PostgreSQL (Fastest)
+1. Create a free PostgreSQL database on [Neon](https://neon.tech) and copy its `DATABASE_URL` (`postgresql://...`).
+2. Create a new **Docker** Space on Hugging Face Spaces and push this repo (`app_port: 8000` is preconfigured above).
+3. Add `DATABASE_URL` (and optionally `WHISPER_MODEL_SIZE=small` for even higher Hindi+English accuracy on HF's 16GB RAM) in **Space Settings -> Variables and secrets**.
+
+### Option 2: Render (`render.yaml` Blueprint)
 1. Push this repository to GitHub.
 2. In Render Dashboard, click **New + -> Blueprint** and connect your GitHub repo.
 3. Render automatically provisions the `voxscribe-db` PostgreSQL database and `voxscribe-multilingual-stt` Docker web service using `render.yaml`.
-
-### Option 2: Hugging Face Spaces (16 GB Free RAM) + Neon PostgreSQL (Free)
-1. Create a free PostgreSQL database on [Neon](https://neon.tech) and copy its `DATABASE_URL` (`postgresql://...`).
-2. Create a new **Docker** Space on Hugging Face Spaces and push this repo (set Space port to `8000` via `app_port: 8000` in Space README or set `PORT=7860` in Space Variables).
-3. Add `DATABASE_URL` (and optionally `WHISPER_MODEL_SIZE=small` for even higher Hindi+English accuracy on HF's 16GB RAM!) in **Space Settings -> Variables and secrets**.
