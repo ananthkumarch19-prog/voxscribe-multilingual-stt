@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxScribe — Real-Time Multilingual Speech-to-Text Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">VS</div>
+        <div>
+          <h1>VoxScribe Multilingual Studio</h1>
+          <p>Real-Time Hindi + English Speech-to-Text · Open-Source Whisper &amp; Neural TTS</p>
+        </div>
+      </div>
+      <div class="status-group">
+        <span id="sttStatusBadge" class="badge warn"><span class="dot"></span> Checking STT...</span>
+        <span id="dbStatusBadge" class="badge"><span class="dot"></span> DB: Checking...</span>
+        <button id="openNewModalBtn" class="btn btn-sm">+ New Note</button>
+      </div>
+    </header>
+
+    <!-- Stats Ribbon -->
+    <section class="stats-grid" aria-label="Dashboard statistics">
+      <div class="stat-card">
+        <div class="stat-label">Saved Transcriptions</div>
+        <div id="statTotalCount" class="stat-value">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Words</div>
+        <div id="statTotalWords" class="stat-value">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Audio Duration</div>
+        <div id="statTotalDuration" class="stat-value">0s</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Languages Logged</div>
+        <div id="statLanguages" class="stat-value">—</div>
+      </div>
+    </section>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace">
+      <!-- Left: Real-Time Speech Studio -->
+      <section class="panel" aria-label="Real-Time Speech Studio">
+        <div class="panel-header">
+          <h2>Live Speech-to-Text Studio</h2>
+          <span id="sessionStateBadge" class="badge">Idle</span>
+        </div>
+
+        <div class="controls-row">
+          <select id="languageModeSelect" title="Select transcription language mode">
+            <option value="hi-en" selected>Hindi + English (Hinglish)</option>
+            <option value="multilingual">Auto-Detect (Multilingual)</option>
+            <option value="hi">Hindi (हिन्दी)</option>
+            <option value="en">English</option>
+            <option value="mr">Marathi (मराठी)</option>
+            <option value="bn">Bengali (বাংলা)</option>
+            <option value="ta">Tamil (தமிழ்)</option>
+            <option value="es">Spanish (Español)</option>
+            <option value="fr">French (Français)</option>
+          </select>
+
+          <button id="recordBtn" class="btn btn-record">Start Speaking</button>
+          <button id="uploadBtn" class="btn">Upload Audio</button>
+          <input id="audioFileInput" type="file" accept="audio/*,.wav,.mp3,.webm,.ogg,.m4a" hidden />
+          <button id="clearLiveBtn" class="btn">Clear</button>
+        </div>
+
+        <!-- Audio Waveform & Timer -->
+        <div class="visualizer-box">
+          <div class="visualizer-meta">
+            <span id="micMetaLabel">Microphone ready (16kHz PCM WebSocket)</span>
+            <span id="liveTimer">00:00</span>
+          </div>
+          <canvas id="waveformCanvas" width="600" height="54"></canvas>
+        </div>
+
+        <!-- Live Segments + Partial Preview -->
+        <div class="live-output-wrap">
+          <div id="liveSegments" class="live-segments">
+            <div class="placeholder-hint">
+              Click <strong>Start Speaking</strong> and speak naturally in Hindi, English, or a mix of both (e.g. "आज हम एक real-time speech app test कर रहे हैं").<br />
+              Words appear here in real time and can be saved directly to the database.
+            </div>
+          </div>
+          <div id="partialBox" class="partial-box"></div>
+        </div>
+
+        <!-- Editable Combined Transcript & Save Form -->
+        <div class="field">
+          <label for="liveTranscriptInput">Combined Transcript (Editable before saving)</label>
+          <textarea id="liveTranscriptInput" rows="4" placeholder="Your live or uploaded transcription appears here. You can also type or refine text before saving..."></textarea>
+        </div>
+
+        <div class="form-grid">
+          <input id="liveTitleInput" type="text" placeholder="Session title (optional — auto-generated)" />
+          <input id="liveNotesInput" type="text" placeholder="Notes or context tags (optional)" />
+        </div>
+
+        <div class="controls-row">
+          <button id="saveLiveBtn" class="btn btn-primary">Save to Database</button>
+          <button id="ttsLiveBtn" class="btn btn-accent">Read Aloud (TTS)</button>
+        </div>
+
+        <!-- TTS Player -->
+        <div class="tts-bar">
+          <select id="ttsVoiceSelect" title="Select TTS Voice">
+            <option value="auto">TTS Voice: Auto (Hindi / English)</option>
+          </select>
+          <audio id="ttsAudioPlayer" controls></audio>
+        </div>
+      </section>
+
+      <!-- Right: Transcription History CRUD Dashboard -->
+      <section class="panel" aria-label="Transcription History Dashboard">
+        <div class="panel-header">
+          <h2>Transcription History</h2>
+          <span id="historyCountBadge" class="badge">0 items</span>
+        </div>
+
+        <div class="filter-bar">
+          <input id="searchInput" type="search" placeholder="Search title, text, or notes..." />
+          <select id="filterLanguageSelect" title="Filter by language">
+            <option value="all">All Languages</option>
+            <option value="hi">Hindi (hi)</option>
+            <option value="en">English (en)</option>
+            <option value="hi-en">Hinglish (hi-en)</option>
+            <option value="multilingual">Multilingual</option>
+          </select>
+          <button id="filterPinnedBtn" class="btn btn-sm" data-active="false">Pinned</button>
+          <button id="refreshHistoryBtn" class="btn btn-sm">Refresh</button>
+        </div>
+
+        <div id="historyList" class="history-list">
+          <div class="placeholder-hint">Loading saved transcriptions...</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Create / Edit Transcription Modal -->
+  <div id="crudModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="crudModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="crudModalTitle">Edit Transcription</h3>
+        <button id="closeModalBtn" class="btn btn-sm">Close</button>
+      </div>
+      <form id="crudModalForm">
+        <input id="modalRecordId" type="hidden" />
+        <div class="field">
+          <label for="modalTitleInput">Title</label>
+          <input id="modalTitleInput" type="text" required placeholder="Enter a descriptive title" />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="modalLanguageModeInput">Language Mode</label>
+            <select id="modalLanguageModeInput">
+              <option value="hi-en">Hindi + English (hi-en)</option>
+              <option value="multilingual">Multilingual</option>
+              <option value="hi">Hindi (hi)</option>
+              <option value="en">English (en)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="modalDetectedLangsInput">Detected Languages (comma-separated)</label>
+            <input id="modalDetectedLangsInput" type="text" placeholder="e.g. hi, en" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="modalTextInput">Transcript Text</label>
+          <textarea id="modalTextInput" rows="6" required placeholder="Enter or edit transcription text..."></textarea>
+        </div>
+        <div class="field">
+          <label for="modalNotesInput">Notes</label>
+          <input id="modalNotesInput" type="text" placeholder="Optional notes..." />
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelModalBtn" class="btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
