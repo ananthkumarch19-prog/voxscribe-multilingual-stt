@@ -1,7 +1,9 @@
 """SQLAlchemy database engine, session factory, and Base class."""
 
+import time
 from collections.abc import Generator
 from sqlalchemy import create_engine, event
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -38,11 +40,18 @@ engine = build_engine()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
-def init_db() -> None:
-    """Create all database tables if they do not exist."""
+def init_db(max_retries: int = 8, delay_seconds: float = 2.0) -> None:
+    """Create all database tables if they do not exist, retrying transient startup errors."""
     from app import models  # noqa: F401
 
-    Base.metadata.create_all(bind=engine)
+    for attempt in range(1, max_retries + 1):
+        try:
+            Base.metadata.create_all(bind=engine)
+            return
+        except OperationalError:
+            if attempt == max_retries:
+                raise
+            time.sleep(delay_seconds)
 
 
 def get_db() -> Generator[Session, None, None]:

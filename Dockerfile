@@ -27,8 +27,9 @@ USER user
 
 # Pre-cache open-source faster-whisper model as non-root user for instant startup
 ARG PRELOAD_WHISPER=true
+ARG WHISPER_PRELOAD_SIZE=tiny
 RUN if [ "$PRELOAD_WHISPER" = "true" ]; then \
-      python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8')"; \
+      python -c "from faster_whisper import WhisperModel; WhisperModel('${WHISPER_PRELOAD_SIZE}', device='cpu', compute_type='int8')"; \
     fi
 
 EXPOSE 8000
